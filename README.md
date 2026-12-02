@@ -4,7 +4,7 @@ Evaluación 04 · Desarrollo de aplicaciones Web Avanzado · Laboratorio 2: Matr
 
 **Estudiante:** Kiara Paola Alburqueque Arzapalo
 
-**Sección:** completar antes de entregar.
+**Sección:** C24-4B
 
 Tres microservicios Spring Boot (Estudiante, Curso y Matrícula), cada uno con su propia base MySQL, integrados con:
 
