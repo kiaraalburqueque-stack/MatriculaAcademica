@@ -1,0 +1,14 @@
+# Eureka Server + API Gateway en un solo contenedor (para el plan gratuito de Railway).
+# Eureka escucha en 8761 (red privada) y el Gateway en $PORT (dominio público).
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /app
+COPY . .
+RUN mvn -B -q -pl eureka-server,api-gateway -am package -DskipTests
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=build /app/eureka-server/target/eureka-server-1.0.0.jar eureka.jar
+COPY --from=build /app/api-gateway/target/api-gateway-1.0.0.jar gateway.jar
+ENV JVM_OPTS="-Xmx150m -Xss512k -XX:MaxMetaspaceSize=120m -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+CMD sh -c "java $JVM_OPTS -Dserver.port=8761 -Dspring.profiles.active=dev -jar eureka.jar & \
+  sleep 25 && exec java $JVM_OPTS -Dspring.profiles.active=prod -jar gateway.jar"
