@@ -44,3 +44,12 @@ Cuando llega información inválida, el controller valida el DTO con @Valid y el
 - Localizar dónde se decide la unicidad del código.
 
 No hay descuento automático de vacantes ni transacciones distribuidas. Explica este alcance con claridad si el docente pregunta por esas reglas.
+
+## Evaluación 04: preguntas probables
+
+- **¿Para qué sirve Eureka?** Es un registro: cada servicio anuncia su nombre y dirección, y los demás lo buscan por nombre en lugar de usar IP y puerto fijos.
+- **¿Qué hace el Gateway?** Es la única puerta de entrada. Recibe `/api/...` en el puerto 8080 y reenvía al servicio correcto usando `lb://nombre` (Eureka + balanceo).
+- **¿Dónde usas OpenFeign?** En matricula-service: `EstudianteClient` y `CursoClient`. Se usan para verificar referencias al crear/actualizar y para `GET /api/matriculas/{id}/detalle`.
+- **¿Qué pasa si cae curso-service?** El detalle responde 200 con los datos del estudiante y el curso marcado como no disponible (fallback). Tras 3 llamadas con ≥50 % de fallos el circuito se abre 10 s y responde directo con el fallback.
+- **¿Por qué al crear una matrícula no hay fallback?** Porque guardar sin verificar el curso dejaría datos inconsistentes; ahí es mejor responder 503.
+- **¿Por qué un 404 no abre el circuito?** Porque significa que el registro no existe, no que el servicio esté caído (`ignore-exceptions: FeignException$NotFound`).

@@ -12,10 +12,15 @@ import pe.edu.kiara.matricula.repository.MatriculaRepository;
 public class MatriculaService {
   private final MatriculaRepository repository;
   private final ReferenciasClient referencias;
+  private final ConsultaExternaService consultaExterna;
 
-  public MatriculaService(MatriculaRepository repository, ReferenciasClient referencias) {
+  public MatriculaService(
+      MatriculaRepository repository,
+      ReferenciasClient referencias,
+      ConsultaExternaService consultaExterna) {
     this.repository = repository;
     this.referencias = referencias;
+    this.consultaExterna = consultaExterna;
   }
 
   @Transactional(readOnly = true)
@@ -26,6 +31,22 @@ public class MatriculaService {
   @Transactional(readOnly = true)
   public MatriculaResponse buscar(Long id) {
     return response(encontrar(id));
+  }
+
+  /** Combina la matrícula con datos de los otros dos microservicios (OpenFeign + fallback). */
+  public MatriculaDetalleResponse detalle(Long id) {
+    var matricula = repository
+        .findById(id)
+        .orElseThrow(() -> new RecursoNoEncontradoException("Matricula no encontrado: " + id));
+    var estudiante = consultaExterna.estudiante(matricula.getIdEstudiante());
+    var curso = consultaExterna.curso(matricula.getIdCurso());
+    return new MatriculaDetalleResponse(
+        matricula.getId(),
+        matricula.getFecha(),
+        matricula.getEstado(),
+        estudiante,
+        curso,
+        estudiante.disponible() && curso.disponible());
   }
 
   @Transactional

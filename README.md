@@ -1,141 +1,173 @@
-# Sistema de matrícula académica
+# Sistema de matrícula académica con microservicios
 
-Laboratorio 02 · Evaluación 03 · Desarrollo de aplicaciones Web Avanzado
+Evaluación 04 · Desarrollo de aplicaciones Web Avanzado · Laboratorio 2: Matrícula académica
 
 **Estudiante:** Kiara Paola Alburqueque Arzapalo
 
 **Sección:** completar antes de entregar.
 
-Tres aplicaciones Spring Boot independientes permiten administrar estudiantes, cursos y matrículas. Cada una persiste exclusivamente en su propia base de datos. No se requiere interfaz web: la demostración se realiza con Postman.
+Tres microservicios Spring Boot (Estudiante, Curso y Matrícula), cada uno con su propia base MySQL, integrados con:
+
+- **Eureka Server** para registro y descubrimiento de servicios.
+- **Spring Cloud Gateway** como punto de entrada único (puerto 8080).
+- **OpenFeign** para que Matrícula consulte a Estudiante y Curso por su nombre en Eureka.
+- **Resilience4j (Circuit Breaker + Fallback)** para que la caída de un servicio no interrumpa la consulta.
+
+## Módulos y puertos
+
+| Módulo | Clase principal | Puerto | Base de datos | Función |
+|---|---|---|---|---|
+| eureka-server | EurekaServerApplication | 8761 | — | Registro de servicios (panel web) |
+| api-gateway | ApiGatewayApplication | 8080 | — | Entrada única: `/api/estudiantes`, `/api/cursos`, `/api/matriculas` |
+| estudiante-service | EstudianteApplication | 8081 | bd_estudiante | CRUD de estudiantes |
+| curso-service | CursoApplication | 8082 | bd_curso | CRUD de cursos |
+| matricula-service | MatriculaApplication | 8083 | bd_matricula | CRUD de matrículas + OpenFeign + Resilience4j |
+
+Versiones: Spring Boot 3.5.14, Spring Cloud 2025.0.0, Resilience4j 2.3.0, Java 17 o superior.
 
 ## Requisitos
 
-- JDK 17 o superior compatible con Spring Boot 3.5.14; se recomienda JDK 21 o 25.
-- IntelliJ IDEA con soporte Java y Maven.
-- XAMPP con MySQL iniciado. Las distribuciones de XAMPP que incluyen MariaDB también pueden utilizarse con el protocolo MySQL y el script incluido.
-- Postman y acceso a Internet para descargar dependencias la primera vez.
-- Maven Wrapper incluido: no es necesario instalar Maven por separado.
+- JDK 17 o superior (se recomienda 21).
+- IntelliJ IDEA con soporte Maven (o el Maven Wrapper incluido).
+- XAMPP con MySQL iniciado.
+- Postman.
+- Internet la primera vez para descargar dependencias.
 
-La base del proyecto y el Wrapper se obtuvieron de Spring Initializr (`https://start.spring.io/`) y se adaptaron a tres módulos Maven con Spring Boot 3.5.14 y Java 17. La versión se fija en el POM principal para que los tres servicios usen las mismas dependencias. No se necesita Lombok.
+## 1. Preparar MySQL (XAMPP)
 
-## Servicios
+1. Inicia **MySQL** y **Apache** en XAMPP Control Panel.
+2. Abre `http://localhost/phpmyadmin` → **Importar** → `database/01_crear_bases_y_tablas.sql` → **Continuar**.
+3. Comprueba que existan `bd_estudiante`, `bd_curso` y `bd_matricula` con sus tablas.
+4. El perfil `dev` usa `root` sin contraseña. Si tu MySQL tiene otra, define `DB_USER` y `DB_PASSWORD` en la configuración de ejecución de cada servicio.
 
-| Módulo | Clase principal | Puerto | Base de datos | Recurso |
-|---|---|---|---|---|
-| estudiante-service | EstudianteApplication | 8081 | bd_estudiante | /api/estudiantes |
-| curso-service | CursoApplication | 8082 | bd_curso | /api/cursos |
-| matricula-service | MatriculaApplication | 8083 | bd_matricula | /api/matriculas |
+Hibernate usa `ddl-auto: validate`: comprueba el esquema, no crea tablas.
 
-El puerto de MySQL es independiente del puerto HTTP: por defecto los tres servicios acceden al servidor MySQL en `localhost:3306`, cada uno con un nombre de base diferente.
+## 2. Ejecutar en IntelliJ
 
-## Preparar MySQL en XAMPP
-
-1. Abre XAMPP Control Panel e inicia **MySQL**. Inicia también **Apache** para utilizar phpMyAdmin.
-2. Abre `http://localhost/phpmyadmin`. Si Apache usa otro puerto, adapta la dirección.
-3. Entra en **Importar**, selecciona `database/01_crear_bases_y_tablas.sql` y pulsa **Importar/Continuar**. También puedes pegar todo su contenido en la pestaña **SQL** del servidor y ejecutarlo.
-4. Comprueba que aparezcan `bd_estudiante`, `bd_curso` y `bd_matricula`, con las tablas `estudiantes`, `cursos` y `matriculas` respectivamente.
-5. El perfil `dev` usa `root` sin contraseña por defecto para un XAMPP local sin personalizar. Si tu instalación tiene otra configuración, establece `DB_USER`, `DB_PASSWORD` y, si corresponde, `DB_PORT` en cada configuración de ejecución de IntelliJ. No es necesario cambiar el código.
-
-El script no borra datos y puede ejecutarse varias veces. `CREATE TABLE IF NOT EXISTS` no modifica tablas antiguas incompatibles: utiliza bases nuevas para este laboratorio. Hibernate tiene `ddl-auto: validate`: comprueba el esquema al arrancar y no crea ni borra tablas automáticamente.
-
-## Abrir y ejecutar en IntelliJ
-
-1. Selecciona **File → Open** y abre la carpeta que contiene este README y el `pom.xml` principal. Si IntelliJ pregunta, ábrelo como proyecto Maven.
-2. Configura **Project SDK** con un JDK 17 o superior compatible. Si no tienes uno, IntelliJ permite descargarlo en **Project Structure → SDKs**. El proyecto se verificó con JDK 25.
-3. Espera que Maven termine de descargar las dependencias; usa **Reload All Maven Projects** si es necesario.
-4. Crea las bases y tablas con el script anterior.
-5. Ejecuta `EstudianteApplication`, después `CursoApplication` y finalmente `MatriculaApplication` usando el triángulo verde junto a `main`. También se incluyen configuraciones compartidas en `.run`.
-6. Mantén las tres aplicaciones funcionando simultáneamente. Comprueba que las consolas indiquen los puertos 8081, 8082 y 8083.
-7. Abre `http://localhost:8081/api/estudiantes`, `http://localhost:8082/api/cursos` y `http://localhost:8083/api/matriculas`. Al inicio deben devolver `[]`.
-
-La dirección raíz `/` no es una página web y puede devolver 404. Utiliza las rutas `/api/...` indicadas.
+1. **File → Open** y selecciona la carpeta que contiene el `pom.xml` principal. Ábrelo como proyecto Maven y espera a que descargue las dependencias (**Reload All Maven Projects** si hace falta).
+2. Inicia las aplicaciones **en este orden** (ya hay configuraciones en `.run`):
+   1. `Eureka - 8761` → abre `http://localhost:8761` y verás el panel.
+   2. `Estudiante - 8081`, `Curso - 8082`, `Matricula - 8083`.
+   3. `Gateway - 8080`.
+3. Espera unos 10–30 segundos: en el panel de Eureka deben aparecer **ESTUDIANTE-SERVICE, CURSO-SERVICE, MATRICULA-SERVICE y API-GATEWAY** con estado UP.
+4. Prueba por el Gateway: `http://localhost:8080/api/estudiantes`, `http://localhost:8080/api/cursos`, `http://localhost:8080/api/matriculas`.
 
 ### Alternativa desde PowerShell
 
-Desde la raíz del proyecto:
-
 ```powershell
 .\mvnw.cmd clean verify
-```
-
-Después abre tres terminales, todas en la raíz, y ejecuta una orden en cada una:
-
-```powershell
+java -jar eureka-server/target/eureka-server-1.0.0.jar
 java -jar estudiante-service/target/estudiante-service-1.0.0.jar
 java -jar curso-service/target/curso-service-1.0.0.jar
 java -jar matricula-service/target/matricula-service-1.0.0.jar
+java -jar api-gateway/target/api-gateway-1.0.0.jar
 ```
 
-Para detener cada servicio, usa el botón Stop de IntelliJ o Ctrl+C en su terminal. MySQL debe seguir iniciado mientras trabajas.
+(cada `java -jar` en su propia terminal, en ese orden).
 
-## Arquitectura del código
+### Alternativa con Docker
 
-Cada servicio contiene los paquetes `model`, `dto`, `repository`, `services`, `controller` y `exception`.
+```bash
+docker compose up --build
+```
 
-- `model`: entidades JPA con ID autogenerado y columnas de su tabla.
-- `dto`: records de solicitud con validaciones y respuestas independientes de las entidades.
-- `repository`: interfaces que extienden `JpaRepository` para persistir y consultar.
-- `services`: reglas, conversiones entre DTO y entidad y transacciones.
-- `controller`: expone HTTP y devuelve 201 con cabecera Location al crear.
-- `exception`: errores JSON uniformes mediante `@RestControllerAdvice`.
+Levanta MySQL (con el script SQL), Eureka, los tres servicios y el Gateway. Ver `docs/DESPLIEGUE.md`.
 
-Matrícula guarda `idEstudiante` e `idCurso` como números. Su `ReferenciasClient` consulta por HTTP los otros servicios antes de registrar o actualizar. No existen `@ManyToOne` ni claves foráneas entre las bases de datos. Las llamadas tienen tiempos límite de conexión y lectura de 3 segundos.
+## 3. Eureka Server (Parte B)
 
-Esta comprobación de existencia no es una transacción distribuida. Eliminar posteriormente un estudiante o curso no elimina sus matrículas; estas conservan los IDs. No se implementan reservas de vacantes, descuentos automáticos, bloqueo de duplicados de matrícula ni sincronización de eliminaciones, porque no forman parte de los requisitos mínimos. `vacantes` es un dato del catálogo. Para un sistema real se necesitarían reglas adicionales de consistencia.
+- Proyecto independiente `eureka-server` con `@EnableEurekaServer`.
+- No se registra a sí mismo (`register-with-eureka: false`, `fetch-registry: false`).
+- Cada microservicio tiene `spring-cloud-starter-netflix-eureka-client` y se registra automáticamente con su `spring.application.name` en `http://localhost:8761/eureka/` (variable `EUREKA_URL`).
+- En `dev`, Eureka elimina en ~15 s las instancias que dejan de enviar latidos, para que la caída de un servicio se note rápido en la demostración.
 
-## Endpoints
+## 4. API Gateway (Parte C)
 
-Se implementa CRUD completo en los tres servicios, incluyendo matrícula como complemento al registro y listado solicitados.
+`api-gateway/src/main/resources/application.yml`:
 
-| Método | Ruta relativa a cada recurso | Resultado |
+| Ruta del Gateway | Destino (nombre en Eureka) |
+|---|---|
+| `/api/estudiantes/**` | `lb://estudiante-service` |
+| `/api/cursos/**` | `lb://curso-service` |
+| `/api/matriculas/**` | `lb://matricula-service` |
+
+`lb://` indica que el Gateway busca la instancia en Eureka y balancea la carga; no se escriben puertos internos. Las rutas configuradas se pueden ver en `http://localhost:8080/actuator/gateway/routes`.
+
+## 5. OpenFeign (Parte D)
+
+Operación elegida: **detalle de matrícula**. Una matrícula solo guarda `idEstudiante` e `idCurso`; para mostrar el nombre del estudiante y del curso, Matrícula los consulta a los otros servicios.
+
+- `clients/EstudianteClient` → `@FeignClient(name = "estudiante-service")`
+- `clients/CursoClient` → `@FeignClient(name = "curso-service")`
+- `@EnableFeignClients` en `MatriculaApplication`.
+- Nuevo endpoint: `GET /api/matriculas/{id}/detalle`.
+- Al crear o actualizar una matrícula, `ReferenciasClient` también usa Feign para verificar que el estudiante y el curso existan (404 si no existen).
+
+Ejemplo de respuesta (`GET http://localhost:8080/api/matriculas/1/detalle`):
+
+```json
+{
+  "id": 1,
+  "fecha": "2026-12-02",
+  "estado": "ACTIVA",
+  "estudiante": { "id": 1, "codigo": "EST001", "nombres": "Kiara Paola", "apellidos": "Alburqueque Arzapalo", "correo": "kiara@example.com", "disponible": true, "mensaje": "OK" },
+  "curso": { "id": 1, "codigo": "CUR001", "nombre": "Desarrollo de aplicaciones Web", "creditos": 4, "disponible": true, "mensaje": "OK" },
+  "completo": true
+}
+```
+
+## 6. Resilience4j: Circuit Breaker y Fallback (Parte E)
+
+En `matricula-service`, `services/ConsultaExternaService` envuelve cada llamada Feign con `@CircuitBreaker`:
+
+| Instancia | Protege | Fallback |
+|---|---|---|
+| `estudianteService` | llamada a estudiante-service | `estudianteFallback` |
+| `cursoService` | llamada a curso-service | `cursoFallback` |
+
+Configuración (`matricula-service/src/main/resources/application.yml`): ventana de 5 llamadas, mínimo 3, se abre con 50 % de fallos, permanece abierto 10 s y luego pasa a HALF_OPEN con 2 llamadas de prueba. Un 404 (registro inexistente) se ignora: no es una caída del servicio.
+
+**Cómo simularlo:**
+
+1. Con todo funcionando, ejecuta `GET http://localhost:8080/api/matriculas/{id}/detalle` → `completo: true`.
+2. Detén `Curso - 8082` en IntelliJ.
+3. Repite la solicitud: responde **200** con los datos del estudiante y, en `curso`, `disponible: false` y el mensaje del fallback. La operación no se interrumpe.
+4. Tras varias fallas, `http://localhost:8083/actuator/circuitbreakers` muestra `cursoService` en estado **OPEN**: el fallback responde al instante sin intentar llamar al servicio caído.
+5. Vuelve a iniciar `Curso - 8082`; después de 10 s el circuito pasa a HALF_OPEN y luego a CLOSED, y el detalle vuelve a ser completo.
+
+Al **registrar** una matrícula no se usa respuesta alternativa: si curso-service está caído no se puede comprobar el curso, así que se responde **503** con un mensaje claro en lugar de guardar datos sin verificar.
+
+## Endpoints (a través del Gateway, puerto 8080)
+
+| Método | Ruta | Resultado |
 |---|---|---|
 | GET | /api/estudiantes, /api/cursos o /api/matriculas | 200, lista |
 | GET | /api/{recurso}/{id} | 200 o 404 |
 | POST | /api/{recurso} | 201 y recurso creado |
-| PUT | /api/{recurso}/{id} | 200, reemplazo de todos los campos editables |
-| DELETE | /api/{recurso}/{id} | 204 sin cuerpo o 404 |
+| PUT | /api/{recurso}/{id} | 200 |
+| DELETE | /api/{recurso}/{id} | 204 o 404 |
+| GET | /api/matriculas/{id}/detalle | 200 (completo o con fallback) o 404 |
 
-### Registrar estudiante
+### Ejemplos de cuerpo
 
-`POST http://localhost:8081/api/estudiantes`
-
-```json
-{
-  "codigo": "EST001",
-  "nombres": "Kiara Paola",
-  "apellidos": "Alburqueque Arzapalo",
-  "correo": "kiara@example.com",
-  "estado": "ACTIVO"
-}
-```
-
-### Registrar curso
-
-`POST http://localhost:8082/api/cursos`
+`POST http://localhost:8080/api/estudiantes`
 
 ```json
-{
-  "codigo": "CUR001",
-  "nombre": "Desarrollo de aplicaciones Web",
-  "creditos": 4,
-  "vacantes": 30
-}
+{ "codigo": "EST001", "nombres": "Kiara Paola", "apellidos": "Alburqueque Arzapalo", "correo": "kiara@example.com", "estado": "ACTIVO" }
 ```
 
-### Registrar matrícula
-
-`POST http://localhost:8083/api/matriculas`
+`POST http://localhost:8080/api/cursos`
 
 ```json
-{
-  "idEstudiante": 1,
-  "idCurso": 1,
-  "fecha": "2026-11-04",
-  "estado": "ACTIVA"
-}
+{ "codigo": "CUR001", "nombre": "Desarrollo de aplicaciones Web", "creditos": 4, "vacantes": 30 }
 ```
 
-Sustituye los IDs por los realmente devueltos al crear estudiante y curso. Los IDs no tienen por qué empezar en 1. La fecha usa formato `AAAA-MM-DD`; utiliza la fecha correspondiente a tu prueba. Finalmente ejecuta `GET http://localhost:8083/api/matriculas`.
+`POST http://localhost:8080/api/matriculas`
+
+```json
+{ "idEstudiante": 1, "idCurso": 1, "fecha": "2026-12-02", "estado": "ACTIVA" }
+```
+
+Usa los IDs reales devueltos al crear el estudiante y el curso.
 
 ## Validaciones y errores
 
@@ -148,7 +180,7 @@ Sustituye los IDs por los realmente devueltos al crear estudiante y curso. Los I
 - 400 para validaciones, fechas, IDs o JSON incorrectos.
 - 404 para registros inexistentes o referencias inexistentes al matricular.
 - 409 para códigos duplicados o restricciones de integridad.
-- 503 si Matrícula no puede comunicarse con Estudiante o Curso.
+- 503 si al registrar o actualizar una matrícula no se puede verificar Estudiante o Curso.
 
 Ejemplo de estructura de error (el mensaje de cada campo puede variar según el idioma del validador):
 
@@ -164,52 +196,49 @@ Ejemplo de estructura de error (el mensaje de cada campo puede variar según el 
 
 ## Perfiles dev y prod
 
-| Valor | dev, predeterminado | prod |
+| Valor | dev (predeterminado) | prod |
 |---|---|---|
-| Conexión | localhost:3306 y base por servicio | variable DB_URL obligatoria por servicio |
-| Usuario | DB_USER o root | DB_USER obligatorio |
-| Contraseña | DB_PASSWORD o vacío | DB_PASSWORD obligatorio |
+| Base de datos | `localhost:3306`, base propia de cada servicio | `DB_URL` obligatoria |
+| Usuario / contraseña | `DB_USER` o root / `DB_PASSWORD` o vacío | `DB_USER` / `DB_PASSWORD` obligatorios |
 | Esquema | validate | validate |
-| Consultas SQL en consola | activadas | desactivadas |
-| Puerto HTTP | SERVER_PORT o puerto del servicio | SERVER_PORT o puerto del servicio |
+| SQL en consola | activado | desactivado |
+| Eureka | `EUREKA_URL` o `http://localhost:8761/eureka/` | `EUREKA_URL` |
+| Puerto HTTP | `PORT` o el puerto del servicio | `PORT` o el puerto del servicio |
 
-Activa producción con `SPRING_PROFILES_ACTIVE=prod`. Cada proceso necesita su propia `DB_URL`, por ejemplo una conexión a `bd_estudiante` para Estudiante. Configura la conexión segura y los permisos apropiados para el servidor de destino. El perfil es una configuración preparada, no un despliegue realizado.
+Activa producción con `SPRING_PROFILES_ACTIVE=prod`. `INSTANCE_HOSTNAME` define con qué nombre se registra cada servicio en Eureka (por defecto `localhost`).
 
-Variables adicionales de Matrícula: `ESTUDIANTE_URL` y `CURSO_URL`, por defecto `http://localhost:8081` y `http://localhost:8082`. Si cambias un puerto de esos servicios, actualiza también estas variables y las variables de la colección Postman.
+## Pruebas con Postman
 
-No publiques archivos `.env`, contraseñas, capturas con credenciales ni datos personales de terceros. Las direcciones `example.com` del proyecto son datos de ejemplo.
-
-## Postman y evidencias
-
-1. Inicia MySQL y los tres servicios.
+1. Inicia todo según el punto 2.
 2. Importa `postman/MatriculaAcademica.postman_collection.json`.
-3. Ejecuta la colección en orden con **Collection Runner**. Usa una iteración y, si repites, deja al menos un segundo entre ejecuciones para los códigos basados en fecha y hora.
-4. Las variables de colección guardan automáticamente los IDs. No necesitas un environment separado.
-5. Comprueba los resultados de las aserciones y toma las capturas señaladas en `docs/EVIDENCIAS.md`.
+3. Ejecuta con **Collection Runner** las carpetas 1 a 3 (Eureka/Gateway, CRUD por el Gateway, OpenFeign). Todas las solicitudes CRUD usan `{{gateway}}` = `http://localhost:8080`.
+4. Para la carpeta 5 (Fallback): detén curso-service y ejecuta sus solicitudes una por una.
+5. Al final ejecuta la carpeta 4 (limpieza).
 
-La colección registra estudiante y curso, crea y lista matrícula, consulta y actualiza los tres recursos, comprueba errores 400, 404 y 409 y elimina al final solamente los registros creados durante esa ejecución. Para fotografiar los datos en MySQL, ejecuta las solicitudes individualmente y toma las capturas antes de las tres eliminaciones finales.
+Toma las capturas indicadas en `docs/EVIDENCIAS.md`.
 
-Las pruebas automáticas (`mvnw.cmd test`) usan H2 en memoria y el perfil `test`, sin tocar MySQL. En Matrícula se simulan las respuestas de los otros servicios para comprobar el comportamiento HTTP. La colección Postman verifica la integración real de los tres servicios con MySQL y debe ejecutarse aparte.
+Pruebas automáticas: `.\mvnw.cmd test` (H2 en memoria, perfil `test`, Eureka desactivado). `MatriculaDetalleTest` verifica la respuesta normal y el fallback.
 
-## Entregables y sustentación
+## Entregables
 
-- Código fuente: los tres módulos Maven.
-- Bases de datos: `database/01_crear_bases_y_tablas.sql`.
-- Diagrama: `docs/ARQUITECTURA.md` y `docs/arquitectura.svg`.
-- Pruebas: colección Postman y guía `docs/EVIDENCIAS.md`.
-- Cinco conclusiones y preparación individual: `docs/SUSTENTACION.md`.
-
-La sección y las capturas de tu ejecución deben completarse antes de entregar. No se incluyen capturas inventadas.
+| Entregable | Ubicación |
+|---|---|
+| Código de los tres microservicios | `estudiante-service/`, `curso-service/`, `matricula-service/` |
+| Eureka Server | `eureka-server/` |
+| API Gateway | `api-gateway/` |
+| OpenFeign y Resilience4j | `matricula-service/.../clients/`, `services/ConsultaExternaService.java`, `application.yml` |
+| Script SQL | `database/01_crear_bases_y_tablas.sql` |
+| Colección Postman | `postman/MatriculaAcademica.postman_collection.json` |
+| Arquitectura | `docs/ARQUITECTURA.md` |
+| Capturas | `docs/EVIDENCIAS.md` (lista de capturas a tomar) |
+| Despliegue | `Dockerfile`, `docker-compose.yml`, `docs/DESPLIEGUE.md` |
 
 ## Problemas frecuentes
 
-- **Access denied for user**: revisa `DB_USER` y `DB_PASSWORD` en la configuración de ejecución.
-- **Communications link failure**: inicia MySQL y comprueba `DB_PORT` en XAMPP.
-- **Unknown database** o **Schema-validation missing table**: importa el script SQL completo.
-- **Port already in use**: detén la ejecución anterior o cambia `SERVER_PORT` y las URLs correspondientes.
-- **503 al matricular**: inicia Estudiante y Curso antes de Matrícula y revisa sus URLs.
-- **404 al matricular**: utiliza los IDs reales de las respuestas de creación.
-- **Errores de JDK o Maven**: revisa el Project SDK y el JDK del Maven Runner; ambos deben ser compatibles.
-- **404 en el navegador al abrir localhost:8081/**: utiliza `/api/estudiantes`.
-
-Referencia técnica: [requisitos de Spring Boot](https://docs.spring.io/spring-boot/3.5/system-requirements.html).
+- **El servicio no aparece en Eureka**: inicia primero `eureka-server`, espera unos segundos y revisa `EUREKA_URL`.
+- **503 desde el Gateway justo al arrancar**: el Gateway aún no descargó el registro de Eureka; espera 10–30 s.
+- **Access denied for user**: revisa `DB_USER` y `DB_PASSWORD`.
+- **Communications link failure**: inicia MySQL en XAMPP.
+- **Schema-validation missing table**: importa el script SQL completo.
+- **Port already in use**: detén la ejecución anterior.
+- **404 al matricular**: usa los IDs reales de las respuestas de creación.

@@ -9,7 +9,6 @@ import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
@@ -51,12 +50,9 @@ public class GlobalExceptionHandler {
         409, "El código ya existe o el registro incumple una restricción de datos", req, Map.of());
   }
 
-  @ExceptionHandler(RestClientException.class)
-  public ResponseEntity<ApiError> unavailable(RestClientException ex, HttpServletRequest req) {
-    return error(
-        503,
-        "No se pudo verificar el estudiante o curso. Compruebe los otros servicios",
-        req,
-        Map.of());
+  @ExceptionHandler(ServicioNoDisponibleException.class)
+  public ResponseEntity<ApiError> unavailable(
+      ServicioNoDisponibleException ex, HttpServletRequest req) {
+    return error(503, ex.getMessage(), req, Map.of());
   }
 }

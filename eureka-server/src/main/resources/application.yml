@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: eureka-server
+  profiles:
+    default: dev
+server:
+  port: ${PORT:8761}
+eureka:
+  instance:
+    hostname: ${EUREKA_HOSTNAME:localhost}
+  client:
+    # El servidor no se registra a sí mismo ni descarga el registro.
+    register-with-eureka: false
+    fetch-registry: false
+    service-url:
+      defaultZone: http://${eureka.instance.hostname}:${server.port}/eureka/
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

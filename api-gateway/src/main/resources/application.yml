@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: api-gateway
+  profiles:
+    default: dev
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Rutas: "lb://" resuelve el nombre registrado en Eureka (balanceo de carga).
+          routes:
+            - id: estudiante-service
+              uri: lb://estudiante-service
+              predicates:
+                - Path=/api/estudiantes,/api/estudiantes/**
+            - id: curso-service
+              uri: lb://curso-service
+              predicates:
+                - Path=/api/cursos,/api/cursos/**
+            - id: matricula-service
+              uri: lb://matricula-service
+              predicates:
+                - Path=/api/matriculas,/api/matriculas/**
+server:
+  port: ${PORT:8080}
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    hostname: ${INSTANCE_HOSTNAME:localhost}
+    prefer-ip-address: ${PREFER_IP:false}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    gateway:
+      access: unrestricted

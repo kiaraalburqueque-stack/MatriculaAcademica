@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Eureka - 8761" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="pe.edu.kiara.eureka.EurekaServerApplication" />
+    <module name="eureka-server" />
+    <method v="2"><option name="Make" enabled="true" /></method>
+  </configuration>
+</component>

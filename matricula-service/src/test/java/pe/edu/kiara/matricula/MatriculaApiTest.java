@@ -78,7 +78,7 @@ class MatriculaApiTest {
   @Test
   void servicioNoDisponible() throws Exception {
     org.mockito.Mockito.doThrow(
-            new org.springframework.web.client.ResourceAccessException("Sin conexión"))
+            new pe.edu.kiara.matricula.exception.ServicioNoDisponibleException("Sin conexión"))
         .when(referencias)
         .validar(1L, 1L);
     mvc.perform(

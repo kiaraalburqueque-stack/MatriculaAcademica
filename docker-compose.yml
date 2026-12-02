@@ -1,0 +1,66 @@
+# Levanta toda la arquitectura con un comando: docker compose up --build
+# Gateway: http://localhost:8080   Eureka: http://localhost:8761
+x-servicio: &servicio
+  restart: on-failure
+  environment: &env
+    SPRING_PROFILES_ACTIVE: prod
+    EUREKA_URL: http://eureka-server:8761/eureka/
+    DB_USER: root
+    DB_PASSWORD: root
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - ./database/01_crear_bases_y_tablas.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      retries: 20
+
+  eureka-server:
+    build: { context: ., args: { MODULE: eureka-server } }
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      EUREKA_HOSTNAME: eureka-server
+    ports: ["8761:8761"]
+
+  estudiante-service:
+    <<: *servicio
+    build: { context: ., args: { MODULE: estudiante-service } }
+    environment:
+      <<: *env
+      INSTANCE_HOSTNAME: estudiante-service
+      DB_URL: jdbc:mysql://mysql:3306/bd_estudiante?allowPublicKeyRetrieval=true&useSSL=false
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+
+  curso-service:
+    <<: *servicio
+    build: { context: ., args: { MODULE: curso-service } }
+    environment:
+      <<: *env
+      INSTANCE_HOSTNAME: curso-service
+      DB_URL: jdbc:mysql://mysql:3306/bd_curso?allowPublicKeyRetrieval=true&useSSL=false
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+
+  matricula-service:
+    <<: *servicio
+    build: { context: ., args: { MODULE: matricula-service } }
+    environment:
+      <<: *env
+      INSTANCE_HOSTNAME: matricula-service
+      DB_URL: jdbc:mysql://mysql:3306/bd_matricula?allowPublicKeyRetrieval=true&useSSL=false
+    ports: ["8083:8083"]
+    depends_on: { mysql: { condition: service_healthy }, eureka-server: { condition: service_started } }
+
+  api-gateway:
+    <<: *servicio
+    build: { context: ., args: { MODULE: api-gateway } }
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      INSTANCE_HOSTNAME: api-gateway
+    ports: ["8080:8080"]
+    depends_on: [eureka-server]

@@ -30,6 +30,12 @@ public class MatriculaController {
     return service.buscar(id);
   }
 
+  /** Demostración de OpenFeign y Resilience4j: consulta estudiante-service y curso-service. */
+  @GetMapping("/{id}/detalle")
+  public MatriculaDetalleResponse detalle(@PathVariable @Positive Long id) {
+    return service.detalle(id);
+  }
+
   @PostMapping
   public ResponseEntity<MatriculaResponse> crear(@Valid @RequestBody MatriculaRequest request) {
     var response = service.crear(request);

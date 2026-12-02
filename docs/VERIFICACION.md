@@ -1,4 +1,6 @@
-# Verificación del proyecto
+# Verificación del proyecto (Evaluación 03, antes de Eureka/Gateway)
+
+> Esta verificación corresponde a la versión de la Evaluación 03. Para la Evaluación 04 ejecuta `.\mvnw.cmd clean verify` y la colección Postman por el Gateway.
 
 El proyecto se compiló con JDK 25 y Maven 3.9.11 sobre Windows.
 

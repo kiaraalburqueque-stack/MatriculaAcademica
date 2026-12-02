@@ -1,0 +1,5 @@
+# Desarrollo: elimina rápido las instancias caídas para demostrar el Circuit Breaker.
+eureka:
+  server:
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000
